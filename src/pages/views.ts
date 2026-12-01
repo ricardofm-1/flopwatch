@@ -64,7 +64,8 @@ export async function homePage(env: Env, q: URLSearchParams): Promise<string> {
   const win = (WINDOWS as readonly string[]).includes(q.get("window") ?? "") ? (q.get("window") as StatsWindow) : "all";
   const model = q.get("model") ?? "";
   const minN = Math.max(0, Number.parseInt(q.get("minN") ?? "0", 10) || 0);
-  const sortKey = SORTS[q.get("sort") ?? ""] ? (q.get("sort") as string) : "success";
+  // Default: most recently active miners first (Last seen, newest → oldest).
+  const sortKey = SORTS[q.get("sort") ?? ""] ? (q.get("sort") as string) : "seen";
   const dir = q.get("dir") === "asc" ? "asc" : "desc";
 
   const { results: all } = await env.DB.prepare(
