@@ -26,7 +26,6 @@ export interface Env {
   FLOPSCAN_MINER_RELIABILITY_URL_DEVNET?: string;
   FLOPSCAN_MINER_RELIABILITY_URL_TESTNET?: string;
   REVIEW_MAX_PER_DID_DAILY?: string;
-  REVIEW_MAX_PER_BUYER_7D?: string;
   REVIEW_FRESHNESS_DAYS?: string;
   REVIEW_MIN_N?: string;
   REVIEW_BAYES_M?: string;

@@ -71,7 +71,7 @@ Every receipt includes the buyer's overall rating of the session, signed with th
 - **`rating`** is required: 1 to 5 stars in half steps (1, 1.5, … 5). A receipt without one gets a 400.
 - **`notes`** are optional plain text, up to 500 characters.
 
-A rating counts when its receipt counts: verified on chain and no self-dealing. Only a buyer wallet's first 10 counted ratings in any 7 days count; later receipts still count for reliability. The board shows a shrunk mean, `(5 × 3.0 + Σ) ÷ (5 + n)`, in a Rating column. `/reviews` ranks miners with at least 5 counted ratings. FLOPScan stays the official chain-side surface; Flopwatch links to it and doesn't copy it.
+A rating counts when its receipt counts: verified on chain and no self-dealing. There's no per-buyer limit; if one wallet gave more than 30% of a miner's ratings (n ≥ 10), the board shows a "1 buyer >30%" warning. The board shows a shrunk mean, `(5 × 3.0 + Σ) ÷ (5 + n)`, in a Rating column. `/reviews` ranks miners with at least 5 counted ratings. FLOPScan stays the official chain-side surface; Flopwatch links to it and doesn't copy it.
 
 From an agent:
 

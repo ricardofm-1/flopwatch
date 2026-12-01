@@ -274,11 +274,10 @@ export function methodologyPage(): string {
 <p>Receipts say whether a paid session settled, how fast it was and what it cost. The rating adds what the buyer thought of the result. <strong>FLOPScan</strong> (<a href="https://testnet.flopscan.io/markets?tab=reliability" rel="noopener" target="_blank">markets ↗</a>) is the official, chain-side surface for uptime, settlement, FRCR, readiness and reliability. Flopwatch links to it and does not copy it. Ratings are observed buyer feedback, not an official FLOP ranking, and they don't decide any Testnet scoring or airdrop.</p>
 <ul>
 <li><strong>A rating counts when its receipt counts.</strong> The session was verified on chain, the receipt is not a duplicate, and there's no self-dealing. The on-chain check ties the signer's receipt to the paying wallet, so no separate proof is needed. Failed or timed-out sessions are rated too; that's part of the signal.</li>
-<li><strong>Per-buyer cap.</strong> Only a buyer wallet's first 10 counted ratings in any 7 days count. Later receipts still count for reliability, but their rating is set aside as <code>buyer_review_cap</code>.</li>
 <li><strong>Shrinkage.</strong> The rating shown is <code>(5 × 3.0 + Σratings) ÷ (5 + n)</code>, so a single 5-star rating shows as 3.33, not 5.</li>
 <li><strong>Ranking needs n ≥ 5.</strong> Miners with fewer counted ratings still show on their own page, marked <span class="warn">low n</span>, and are listed under "Not ranked yet" on <a href="/reviews">/reviews</a>, but aren't ranked.</li>
 <li><strong>Delivered</strong> is the share of rated sessions where inference returned and settled (the receipt's <code>ok</code>). <strong>FLOP / useful</strong> is the median paid amount over delivered sessions, and needs at least 3.</li>
-<li><strong>Concentration warning.</strong> If one buyer gave more than 30% of a miner's ratings (with at least 10 ratings), the board shows a warning instead of hiding them.</li>
+<li><strong>Concentration warning.</strong> Every counted rating counts; there's no per-buyer limit. If one buyer gave more than 30% of a miner's ratings (with at least 10 ratings), the board shows a "1 buyer &gt;30%" warning next to it, so a score that rests on one wallet is visible as such.</li>
 </ul>
 <p>Notes are plain text, up to 500 characters. Prompts, outputs, buyer wallets and DIDs are never shown. None of this fully stops someone paying for many cheap sessions; it raises the cost.</p>
 

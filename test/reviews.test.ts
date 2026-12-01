@@ -104,20 +104,24 @@ describe("when a rating counts", () => {
     expect(all.rating).toBeCloseTo((15 + 5) / 7, 2);
   });
 
-  it("the 11th rating from one buyer wallet in 7 days is set aside; the receipt still counts", async () => {
+  it("there is no per-buyer cap: all of one wallet's ratings count, with a concentration warning", async () => {
     const buyer = randomSs58();
-    const ids: string[] = [];
-    for (let i = 0; i < 11; i++) {
+    const miner = randomSs58();
+    for (let i = 0; i < 12; i++) {
       const key = newKey();
-      const { body } = await direct(key, makePayload(key.did, { buyer, review: { rating: 5 } }));
+      const { body } = await direct(key, makePayload(key.did, { buyer, miner, review: { rating: 4 } }));
       expect(body.counted).toBe(true);
-      ids.push(body.id);
     }
-    const rows = await env.DB.prepare(`SELECT review_excluded FROM receipts WHERE id IN (${ids.map(() => "?").join(",")})`)
-      .bind(...ids)
-      .all<{ review_excluded: string | null }>();
-    expect(rows.results.filter((r) => r.review_excluded === null)).toHaveLength(10);
-    expect(rows.results.filter((r) => r.review_excluded === "buyer_review_cap")).toHaveLength(1);
+    const excluded = await env.DB.prepare("SELECT COUNT(*) AS n FROM receipts WHERE buyer = ? AND review_excluded IS NOT NULL").bind(buyer).first<{ n: number }>();
+    expect(excluded!.n).toBe(0);
+    const f = await call(`/feeds/miners/${miner}.json?network=testnet&t=nocap`);
+    const all = f.json.reviews.stats.find((x: { window: string }) => x.window === "all");
+    expect(all).toMatchObject({ n: 12, ranked: true, buyerConcentration: "high" });
+    const board = await call("/reviews?network=testnet&t=nocap");
+    const i = board.text.indexOf('id="ranked-table"');
+    const ranked = board.text.slice(i, board.text.indexOf("</table>", i));
+    expect(ranked).toContain(encodeURIComponent(miner));
+    expect(ranked).toContain("1 buyer &gt;30%");
   });
 });
 
