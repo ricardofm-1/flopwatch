@@ -30,3 +30,24 @@ describe("pages", () => {
     for (const s of ["app.js", "submit.js", "connect.js"]) expect((await call(`/static/${s}`)).status).toBe(200);
   });
 });
+
+describe("board default order", () => {
+  it("sorts miners by last seen, newest first, unless a column is chosen", async () => {
+    const { env } = await import("cloudflare:test");
+    const { randomSs58 } = await import("./helpers");
+    const older = randomSs58();
+    const newer = randomSs58();
+    const ins = (miner: string, successRate: number, lastSeen: string) =>
+      env.DB.prepare(
+        `INSERT INTO miner_stats (network, miner, model, window, is_sample, n, success_rate, last_seen, computed_at)
+         VALUES ('testnet', ?, 'order-model', 'all', 0, 3, ?, ?, ?)`,
+      ).bind(miner, successRate, lastSeen, Date.now()).run();
+    await ins(older, 1.0, "2026-11-20T10:00:00Z"); // better success, older
+    await ins(newer, 0.5, "2026-11-30T10:00:00Z"); // worse success, newer
+    const r = await call("/?model=order-model&t=order");
+    expect(r.text.indexOf(newer.slice(0, 6))).toBeLessThan(r.text.indexOf(older.slice(0, 6)));
+    expect(r.text).toMatch(/aria-sort="descending"><a href="\?[^"]*sort=seen/);
+    const bySuccess = await call("/?model=order-model&sort=success&dir=desc&t=order");
+    expect(bySuccess.text.indexOf(older.slice(0, 6))).toBeLessThan(bySuccess.text.indexOf(newer.slice(0, 6)));
+  });
+});
