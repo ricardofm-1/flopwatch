@@ -3,7 +3,7 @@ import { explorerLink, intVar, networkConfig } from "../env";
 import { buildMeta, type publicReceipt } from "../stats/feeds";
 import { WINDOWS, type StatsWindow } from "../stats/aggregate";
 import { reviewStatsRows, type ReviewStatsRow } from "../reviews/feeds";
-import { html, lisbon, pct, raw, short, type Raw } from "./html";
+import { html, lisbon, lisbonDate, pct, raw, short, type Raw } from "./html";
 import { layout } from "./layout";
 
 /** "4.33 ★" for an average, "4.5 ★" for a single rating, "—" when none. */
@@ -40,6 +40,39 @@ function ratingRow(env: Env, r: ReviewStatsRow): Raw {
     <td data-label="FLOP / useful" class="num">${flopv(r.paid_flop_per_useful_median)}</td>
     <td data-label="Last rated">${lisbon(r.last_reviewed_at)}</td>
   </tr>`;
+}
+
+/**
+ * Five stars filled to the rating in quarter steps (3.94 → ★★★★ with the 4th at ¾ … rounded to nearest ¼).
+ * Classes, not inline styles, so the strict CSP (style-src 'self') stays intact. Works with JS off.
+ */
+export function starBar(rating: number | null): Raw {
+  const r = rating == null ? 0 : Math.max(0, Math.min(5, rating));
+  const quarters = Math.round(r * 4);
+  const label = rating == null ? "no rating" : `${Number(r.toFixed(2))} out of 5 stars`;
+  const stars = [0, 1, 2, 3, 4].map((i) => {
+    const q = Math.max(0, Math.min(4, quarters - i * 4)); // 0..4 quarters of this star
+    return html`<span class="star q${q}" aria-hidden="true"></span>`;
+  });
+  return html`<span class="starbar" role="img" aria-label="${label}" title="${label}">${stars}</span>`;
+}
+
+/** Top-5 podium: miner, model, stars, last review date. Same ordering as the ranked table's default (rating). */
+function topFive(env: Env, rows: ReviewStatsRow[], win: string): Raw {
+  const top = [...rows].sort((a, b) => (b.rating_avg ?? 0) - (a.rating_avg ?? 0) || b.n - a.n).slice(0, 5);
+  if (!top.length) return html``;
+  return html`<section class="top5" aria-labelledby="top5-title">
+  <h2 id="top5-title">Top ${top.length} miners <span class="hint">· by buyer rating, ${win === "all" ? "all time" : `last ${win}`}</span></h2>
+  <ol class="top5-list">${top.map(
+    (r, i) => html`<li class="top5-item">
+      <span class="top5-rank" aria-hidden="true">${i + 1}</span>
+      <a class="top5-miner" href="/miner/${encodeURIComponent(r.miner)}?network=${r.network}#reviews" title="${r.miner}">${short(r.miner)}</a>
+      <span class="top5-model">${r.model}</span>
+      ${starBar(r.rating_avg)}
+      <span class="top5-date"><span class="top5-date-label">Last review</span> ${lisbonDate(r.last_reviewed_at)}</span>
+    </li>`,
+  )}</ol>
+</section>`;
 }
 
 const SORTS: Record<string, keyof ReviewStatsRow> = {
@@ -91,8 +124,8 @@ export async function reviewsPage(env: Env, q: URLSearchParams): Promise<string>
   <h1>What miners actually delivered.</h1>
   <p class="lead">Every receipt carries the buyer's 1–5 star rating of the session. Ratings count only when the paid session was verified on chain. This is observed buyer feedback, not an official FLOP ranking.
   ${markets ? html`For official chain-side reliability, see <a href="${markets}" rel="noopener" target="_blank">FLOPScan markets ↗</a>.` : ""}</p>
-  <p class="view-switch"><a href="/?network=${network}">Receipts</a> · <strong>Buyer ratings</strong></p>
 </section>
+${topFive(env, inModel.filter((r) => r.n >= minN), win)}
 <form class="filters" method="get" action="/reviews">
   <label>Network <select name="network">
     <option value="testnet"${network === "testnet" ? raw(" selected") : ""}>testnet</option>

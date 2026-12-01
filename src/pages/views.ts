@@ -102,7 +102,6 @@ export async function homePage(env: Env, q: URLSearchParams): Promise<string> {
   <h1>Signed. Settled. Watched.</h1>
   <p class="lead">Flopwatch tracks how reliably FLOP miners serve inference. Every counted row is a wallet-funded session with a DID-signed receipt that was checked on chain.
   ${network === "devnet" ? html`<strong>Devnet data does not count toward anything.</strong>` : ""}</p>
-  <p class="view-switch"><strong>Receipts</strong> · <a href="/reviews?network=${network}">Buyer ratings</a></p>
 </section>
 <details class="submit-panel" id="submit-panel">
   <summary>Submit a signed receipt + rating</summary>

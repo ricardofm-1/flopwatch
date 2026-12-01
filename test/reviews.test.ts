@@ -205,3 +205,42 @@ describe("aggregates, feeds and pages", () => {
     }
   });
 });
+
+describe("reviews page: top-5 podium", () => {
+  it("shows the top 5 ranked miners with star bars and last review date; no view switch on the board", async () => {
+    const { starBar } = await import("../src/pages/reviews");
+    const sb = starBar(3.94).value;
+    // 3.94 → 15.76 quarters → nearest quarter is 16 → four full stars, one empty
+    expect(sb.match(/class="star q4"/g)).toHaveLength(4);
+    expect(sb).toContain('class="star q0"');
+    // 3.81 → 15.24 → 15 quarters → three full + a ¾ star
+    expect(starBar(3.81).value.match(/q4/g)).toHaveLength(3);
+    expect(starBar(3.81).value).toContain('class="star q3"');
+    expect(starBar(3.5).value.match(/q4/g)).toHaveLength(3);
+    expect(starBar(3.5).value).toContain('class="star q2"');
+    expect(starBar(2.29).value).toContain('aria-label="2.29 out of 5 stars"');
+    expect(sb).not.toContain("style=");
+
+    const miners: string[] = [];
+    for (const rating of [5, 4.5, 4, 3.5, 3, 2.5]) {
+      const miner = randomSs58();
+      miners.push(miner);
+      for (let i = 0; i < 5; i++) {
+        const key = newKey();
+        await direct(key, makePayload(key.did, { miner, network: "devnet", review: { rating } }));
+      }
+    }
+    const page = await call("/reviews?network=devnet&t=top5");
+    const top = page.text.slice(page.text.indexOf('class="top5"'), page.text.indexOf("</section>", page.text.indexOf('class="top5"')));
+    expect(top).toContain("Top 5 miners");
+    expect((top.match(/class="top5-item"/g) ?? []).length).toBe(5);
+    expect(top.indexOf(encodeURIComponent(miners[0]!))).toBeLessThan(top.indexOf(encodeURIComponent(miners[1]!)));
+    expect(top).not.toContain(encodeURIComponent(miners[5]!)); // 6th best is left out
+    expect(top).toContain("Last review");
+    expect(top).toContain('class="starbar"');
+
+    const home = await call("/?t=top5");
+    expect(home.text).not.toContain("view-switch");
+    expect(page.text).not.toContain("view-switch");
+  });
+});

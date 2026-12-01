@@ -117,8 +117,30 @@ pre{background:var(--base);border:1px solid var(--line);border-radius:var(--r-md
 .result:empty{display:none}
 .status{font-size:14px;color:var(--muted)}
 .addr-full code{word-break:break-all}
-.view-switch{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 0 0}
-.view-switch strong{color:var(--fg)}
+/* Top-5 podium on /reviews */
+.top5{margin:8px 0 28px}
+.top5 h2{margin-top:0}
+.top5-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.top5-item{display:grid;grid-template-columns:2.5rem minmax(9rem,1.2fr) minmax(7rem,1fr) auto minmax(7.5rem,auto);align-items:center;gap:8px 20px;padding:14px 18px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface)}
+.top5-item:first-child{border-color:rgba(255,214,10,.45);background:linear-gradient(90deg,rgba(255,214,10,.07),var(--surface) 55%)}
+.top5-rank{font-family:var(--mono);font-weight:700;font-size:22px;color:var(--muted);text-align:center}
+.top5-item:first-child .top5-rank{color:#FFD60A}
+.top5-miner{font-family:var(--mono);font-size:15px;color:var(--fg)}
+.top5-miner:hover{color:var(--accent)}
+.top5-model{font-family:var(--mono);font-size:13px;color:var(--muted)}
+.top5-date{font-size:13px;color:var(--fg);text-align:right;white-space:nowrap}
+.top5-date-label{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.starbar{display:inline-flex;gap:3px;font-size:22px;line-height:1;white-space:nowrap}
+.star{position:relative;display:inline-block;color:#3a4258}
+.star::before{content:"★"}
+.star::after{content:"★";position:absolute;left:0;top:0;overflow:hidden;color:#FFD60A;width:0}
+.star.q1::after{width:25%}.star.q2::after{width:50%}.star.q3::after{width:75%}.star.q4::after{width:100%}
+@media (max-width:760px){
+ .top5-item{grid-template-columns:2rem minmax(0,1fr);grid-template-areas:"rank miner" "rank model" "rank stars" "rank date";gap:4px 14px;padding:12px 14px}
+ .top5-rank{grid-area:rank;align-self:center}.top5-miner{grid-area:miner}.top5-model{grid-area:model;overflow-wrap:anywhere}
+ .top5-item .starbar{grid-area:stars;font-size:20px;gap:2px;margin:2px 0}.top5-date{grid-area:date;text-align:left}
+ .top5-date-label{display:inline;margin-right:6px}
+}
 .official-links{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--muted);margin:8px 0 0}
 h3{margin:22px 0 8px;font-family:var(--mono);font-size:14px;color:var(--fg)}
 .empty-note{color:var(--muted)}
