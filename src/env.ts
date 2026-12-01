@@ -58,6 +58,11 @@ export function networkConfig(env: Env, network: Network) {
   };
 }
 
+/** Public origin for canonical URLs, sitemaps and social cards ("" when unknown, e.g. local dev). */
+export function publicOrigin(env: Env): string {
+  return ((env.CANONICAL_ORIGIN ?? "").trim() || (env.SITE_ORIGIN ?? "").trim()).replace(/\/$/, "");
+}
+
 /** Explorer link from a configured template, or null. Never invents a URL. */
 export function explorerLink(template: string, kind: "hash" | "address", value: string | null | undefined): string | null {
   if (!template || !value) return null;

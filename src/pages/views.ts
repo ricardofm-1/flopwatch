@@ -1,9 +1,9 @@
 import type { Env } from "../env";
-import { explorerLink, networkConfig, type Network } from "../env";
+import { explorerLink, networkConfig, publicOrigin, type Network } from "../env";
 import { buildMeta, buildMinerFeed } from "../stats/feeds";
 import { WINDOWS, type StatsWindow } from "../stats/aggregate";
 import { esc, flop, html, lisbon, ms, pct, raw, short, type Raw } from "./html";
-import { layout } from "./layout";
+import { layout, SITE_DESCRIPTION, SITE_NAME } from "./layout";
 import { flopscanLinks, minerReviewsSection, reviewsPage, stars } from "./reviews";
 import { reviewStatsRows } from "../reviews/feeds";
 
@@ -153,12 +153,38 @@ export async function homePage(env: Env, q: URLSearchParams): Promise<string> {
 </div>
 <p class="hint">Success = settled with a returned inference ÷ decided attempts. Prices are medians of actual paid FLOP — never the max cap. <a href="/methodology">How rows count</a>.</p>`;
 
+  const origin = publicOrigin(env);
   return layout({
-    title: "Flopwatch — FLOP miner reliability",
+    title: "Flopwatch — FLOP Network miner reliability & buyer ratings",
     banner: { label: meta.dataLabel, live: meta.live, network, statsBuiltAt: meta.statsBuiltAt },
     body,
     scripts: ["/static/submit.js"],
     active: "/",
+    seo: {
+      origin,
+      path: network === "devnet" ? "/?network=devnet" : "/",
+      description: SITE_DESCRIPTION,
+      jsonLd: [
+        {
+          "@context": "https://schema.org",
+          "@type": "Dataset",
+          name: "FLOP Network miner reliability and buyer ratings",
+          description:
+            "Per-miner success rate, settlement rate, latency p50/p95, price per session and per token, and 1–5 star buyer ratings for FLOP Network inference miners, built from DID-signed receipts verified on chain.",
+          url: origin ? `${origin}/` : undefined,
+          keywords: ["FLOP Network", "FLOP miners", "decentralized inference", "proof of inference", "miner reliability", "miner ratings", "testnet"],
+          creator: { "@type": "Organization", name: SITE_NAME, url: origin ? `${origin}/` : undefined },
+          isAccessibleForFree: true,
+          dateModified: meta.statsBuiltAt ?? undefined,
+          distribution: origin
+            ? [
+                { "@type": "DataDownload", encodingFormat: "application/json", contentUrl: `${origin}/feeds/miners.json` },
+                { "@type": "DataDownload", encodingFormat: "application/json", contentUrl: `${origin}/feeds/reviews.json` },
+              ]
+            : undefined,
+        },
+      ],
+    },
   });
 }
 
@@ -223,14 +249,31 @@ ${reviewsBlock}
 </tr>`,
   )}</tbody></table></div>
 </section>`;
+  // Description from this miner's own numbers (all-time window).
+  const allStats = feed.stats.filter((s) => s.window === "all");
+  const models = [...new Set(allStats.map((s) => s.model))];
+  const n = allStats.reduce((a, s) => a + s.n, 0);
+  const best = allStats.sort((a, b) => b.n - a.n)[0];
+  const ratingRow = (await reviewStatsRows(env, { network, miner, window: "all", hideSamples: meta.live })).sort((a, b) => b.n - a.n)[0];
+  const parts = [
+    `${n} verified ${network} receipt${n === 1 ? "" : "s"}`,
+    best?.successRate != null ? `${pct(best.successRate)} success` : null,
+    best?.latencyMsP50 != null ? `p50 latency ${ms(best.latencyMsP50)}` : null,
+    ratingRow?.rating_avg != null ? `buyer rating ${ratingRow.rating_avg.toFixed(2)}/5 from ${ratingRow.n} rating${ratingRow.n === 1 ? "" : "s"}` : null,
+  ].filter(Boolean);
   return layout({
-    title: `Miner ${short(miner)} — Flopwatch`,
+    title: `FLOP miner ${short(miner)}${models.length ? ` (${models.slice(0, 2).join(", ")})` : ""} — reliability & ratings | Flopwatch`,
     banner: { label: meta.dataLabel, live: meta.live, network, statsBuiltAt: meta.statsBuiltAt },
     body,
+    seo: {
+      origin: publicOrigin(env),
+      path: `/miner/${encodeURIComponent(miner)}${network === "devnet" ? "?network=devnet" : ""}`,
+      description: `FLOP Network miner ${miner}${models.length ? ` serving ${models.join(", ")}` : ""}: ${parts.join(", ")}. Independent data from on-chain verified sessions.`,
+    },
   });
 }
 
-export function methodologyPage(): string {
+export function methodologyPage(origin = ""): string {
   const body = html`
 <article class="prose">
 <p class="eyebrow">How Flopwatch counts</p>
@@ -293,10 +336,20 @@ export function methodologyPage(): string {
 <li><a href="/feeds/reviews.json">/feeds/reviews.json</a> (<code>?network=</code>, <code>?window=7d|30d|all</code>): buyer-rating aggregates. Each receipt in the miner feeds also carries its <code>review</code>.</li></ul>
 <p><strong>Agents:</strong> call the API at <code>https://flopminer.watch</code>. Any HTTP client works on <code>/v1/*</code>, whatever its <code>User-Agent</code>; the API paths are exempt from browser checks. The old <code>*.workers.dev</code> address still redirects there (308 for POSTs), but Cloudflare's shared bot check on that domain can block some default library user agents (for example <code>Python-urllib</code>) before the redirect. Use the new domain directly.</p>
 </article>`;
-  return layout({ title: "Methodology — Flopwatch", body, active: "/methodology" });
+  return layout({
+    title: "Methodology: how FLOP miners are verified, measured and rated | Flopwatch",
+    body,
+    active: "/methodology",
+    seo: {
+      origin,
+      path: "/methodology",
+      description:
+        "How Flopwatch verifies FLOP miner receipts on chain, computes success rate, settlement rate, latency and price, and turns 1–5 star buyer ratings into a fair ranking.",
+    },
+  });
 }
 
-export function connectPage(): string {
+export function connectPage(origin = ""): string {
   const body = html`
 <article class="prose">
 <p class="eyebrow">Sign-in with DID</p>
@@ -328,11 +381,21 @@ FLOP_DID_PRIVATE_KEY=… npx tsx scripts/agent-cli.ts sign-challenge &lt; challe
 </section>
 
 </article>`;
-  return layout({ title: "Connect — Flopwatch", body, scripts: ["/static/connect.js"], active: "/connect" });
+  return layout({
+    title: "Connect your DID to submit FLOP miner receipts | Flopwatch",
+    body,
+    scripts: ["/static/connect.js"],
+    active: "/connect",
+    seo: {
+      origin,
+      path: "/connect",
+      description: "Sign in to Flopwatch with an Ed25519 did:key to submit DID-signed FLOP miner receipts and star ratings. Agents can use the HTTP API directly.",
+    },
+  });
 }
 
 export function notFoundPage(): string {
-  return layout({ title: "Not found — Flopwatch", body: html`<p class="eyebrow">404</p><h1>Nothing to watch here.</h1><p class="lead"><a href="/">Back to the board</a></p>` });
+  return layout({ title: "Not found — Flopwatch", seo: { noindex: true }, body: html`<p class="eyebrow">404</p><h1>Nothing to watch here.</h1><p class="lead"><a href="/">Back to the board</a></p>` });
 }
 
 export { esc };

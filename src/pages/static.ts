@@ -34,15 +34,41 @@ code,.mono{font-family:var(--mono);font-size:.9em}
 .mark{width:28px;height:28px;color:var(--fg);flex:none}
 .wordmark{font-family:var(--mono);font-weight:700;font-size:18px;letter-spacing:.06em}
 .wordmark span{color:var(--accent)}
-.top nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
-.top nav a{position:relative;color:var(--muted);padding:4px 0}
-.top nav a:hover{color:var(--fg)}
-.top nav a[aria-current]{color:var(--fg)}
-.top nav a[aria-current]::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:2px;background:var(--accent)}
-.top nav a.is-connected{color:var(--ok)}
-.top nav a.is-connected::before{content:"";display:inline-block;width:7px;height:7px;margin-right:7px;background:var(--ok);vertical-align:1px}
+.top .nav-desktop{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.top .nav-desktop a{position:relative;color:var(--muted);padding:4px 0}
+.top .nav-desktop a:hover{color:var(--fg)}
+.top .nav-desktop a[aria-current]{color:var(--fg)}
+.top .nav-desktop a[aria-current]::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:2px;background:var(--accent)}
+.top .nav-desktop a.is-connected{color:var(--ok)}
+.top .nav-desktop a.is-connected::before{content:"";display:inline-block;width:7px;height:7px;margin-right:7px;background:var(--ok);vertical-align:1px}
 .nav-sep{width:1px;height:14px;background:var(--surface-2)}
-.top nav a.nav-ext{color:var(--muted)}
+/* Mobile burger menu: a native <details>, so it works without JS; app.js adds outside-tap / Escape closing. */
+.nav-mobile{display:none;position:relative}
+.nav-mobile>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border:1px solid var(--surface-2);border-radius:var(--r-md);background:transparent;color:var(--fg)}
+.nav-mobile>summary::-webkit-details-marker{display:none}
+.nav-mobile>summary:hover{border-color:var(--muted)}
+.burger{position:relative;display:block;width:20px;height:14px}
+.burger span{position:absolute;left:0;width:100%;height:2px;background:currentColor;border-radius:1px;transition:transform .2s ease,opacity .2s ease,top .2s ease}
+.burger span:nth-child(1){top:0}.burger span:nth-child(2){top:6px}.burger span:nth-child(3){top:12px}
+.nav-mobile[open] .burger span:nth-child(1){top:6px;transform:rotate(45deg)}
+.nav-mobile[open] .burger span:nth-child(2){opacity:0}
+.nav-mobile[open] .burger span:nth-child(3){top:6px;transform:rotate(-45deg)}
+.nav-panel{position:absolute;right:0;top:calc(100% + 10px);z-index:40;min-width:220px;display:flex;flex-direction:column;padding:8px;background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--r-lg);box-shadow:0 14px 40px rgba(0,0,0,.45);font-family:var(--mono);font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+.nav-panel a{display:block;padding:12px 14px;border-radius:var(--r-md);color:var(--fg)}
+.nav-panel a:hover,.nav-panel a:focus-visible{background:var(--surface-2);color:var(--fg)}
+.nav-panel a[aria-current]{color:var(--accent)}
+.nav-panel a.is-connected{color:var(--ok)}
+.nav-panel a.is-connected::before{content:"";display:inline-block;width:7px;height:7px;margin-right:8px;background:var(--ok);vertical-align:1px}
+.nav-panel .nav-sep{width:auto;height:1px;margin:6px 8px}
+.nav-panel a.nav-ext{color:var(--muted)}
+@media (max-width:760px){
+ .top .nav-desktop{display:none}
+ .banner-meta{display:none}
+ .top .nav-mobile{display:block}
+ .top-inner{flex-wrap:nowrap}
+}
+@media (prefers-reduced-motion:reduce){.burger span{transition:none}}
+.top .nav-desktop a.nav-ext{color:var(--muted)}
 
 /* Data banner */
 .banner{border-bottom:1px solid var(--line);background:var(--surface);font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
@@ -208,15 +234,26 @@ document.addEventListener('click', function (e) {
     var t = b.textContent; b.textContent = '✓'; setTimeout(function () { b.textContent = t; }, 900);
   });
 });
+// Mobile menu: close on outside tap, on Escape, and after choosing a link.
+(function () {
+  var menu = document.getElementById('nav-mobile');
+  if (!menu) return;
+  document.addEventListener('click', function (e) { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && menu.open) { menu.open = false; var s = menu.querySelector('summary'); if (s) s.focus(); }
+  });
+  menu.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.nav-panel a')) menu.open = false; });
+})();
 // Shared session state: the nav shows "Connected" (green) while a DID session is active.
 (function () {
   var state = { known: false, did: null };
   function applyNav(did) {
-    var a = document.getElementById('nav-connect');
-    if (!a) return;
-    a.textContent = did ? 'Connected' : 'Connect';
-    a.classList.toggle('is-connected', !!did);
-    if (did) a.title = 'Connected as ' + did; else a.removeAttribute('title');
+    // Both copies of the Connect link (desktop nav and mobile menu).
+    [].forEach.call(document.querySelectorAll('.nav-connect'), function (a) {
+      a.textContent = did ? 'Connected' : 'Connect';
+      a.classList.toggle('is-connected', !!did);
+      if (did) a.title = 'Connected as ' + did; else a.removeAttribute('title');
+    });
   }
   window.flopSetSession = function (did) {
     state = { known: true, did: did || null };
