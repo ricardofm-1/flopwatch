@@ -8,7 +8,7 @@ describe("pages", () => {
     expect(r.text).toContain('<details class="submit-panel" id="submit-panel">');
     expect(r.text).toContain("<summary>Submit a signed receipt + rating</summary>");
     expect(r.text).toContain('id="submit-auth-note"');
-    expect(r.text).toContain('id="nav-connect"');
+    expect(r.text).toContain('class="nav-connect"');
     expect(r.text).toMatch(/\/static\/app\.js\?v=\w+[\s\S]*\/static\/submit\.js\?v=\w+/);
     expect(r.text).toMatch(/\/static\/style\.css\?v=\w+/);
   });
@@ -17,7 +17,7 @@ describe("pages", () => {
     for (const path of ["/methodology", "/connect"]) {
       const r = await call(path);
       expect(r.text).toContain("/static/app.js");
-      expect(r.text).toContain('id="nav-connect"');
+      expect(r.text).toContain('class="nav-connect"');
     }
     const c = await call("/connect");
     expect(c.text).not.toContain('id="step3"');

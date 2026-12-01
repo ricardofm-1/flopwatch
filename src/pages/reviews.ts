@@ -1,5 +1,5 @@
 import type { Env, Network } from "../env";
-import { explorerLink, intVar, networkConfig } from "../env";
+import { explorerLink, intVar, networkConfig, publicOrigin } from "../env";
 import { buildMeta, type publicReceipt } from "../stats/feeds";
 import { WINDOWS, type StatsWindow } from "../stats/aggregate";
 import { reviewStatsRows, type ReviewStatsRow } from "../reviews/feeds";
@@ -165,11 +165,35 @@ ${
 }
 <p class="hint">Ratings are shrunk toward 3.0 so a handful can't dominate: (5 × 3.0 + Σ ratings) ÷ (5 + n). Only miners with ${minN}+ counted ratings are ranked; the rest are listed under "Not ranked yet". <a href="/methodology#reviews">How ratings count</a>.</p>`;
 
+  const origin = publicOrigin(env);
+  const top = [...inModel.filter((r) => r.n >= minN)].sort((a, b) => (b.rating_avg ?? 0) - (a.rating_avg ?? 0) || b.n - a.n).slice(0, 10);
   return layout({
-    title: "Buyer ratings — Flopwatch",
+    title: "Top-rated FLOP miners — buyer ratings leaderboard | Flopwatch",
     banner: { label: meta.dataLabel, live: meta.live, network, statsBuiltAt: meta.statsBuiltAt },
     body,
     active: "/reviews",
+    seo: {
+      origin,
+      path: network === "devnet" ? "/reviews?network=devnet" : "/reviews",
+      description:
+        "Leaderboard of FLOP Network inference miners by buyer rating: 1–5 star ratings submitted with on-chain verified paid sessions, with delivery rate and cost per useful answer.",
+      // A plain ranked list of miner pages. Not review/rating markup: self-hosted aggregate ratings aren't eligible.
+      jsonLd: top.length && origin
+        ? [{
+            "@context": "https://schema.org",
+            "@type": "ItemList",
+            name: "Top-rated FLOP miners by buyer rating",
+            itemListOrder: "https://schema.org/ItemListOrderDescending",
+            numberOfItems: top.length,
+            itemListElement: top.map((r, i) => ({
+              "@type": "ListItem",
+              position: i + 1,
+              name: `${short(r.miner)} (${r.model})`,
+              url: `${origin}/miner/${encodeURIComponent(r.miner)}`,
+            })),
+          }]
+        : undefined,
+    },
   });
 }
 

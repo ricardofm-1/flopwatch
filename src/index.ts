@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { setCookie, deleteCookie } from "hono/cookie";
 import type { Env, VerifyJob } from "./env";
-import { intVar } from "./env";
+import { intVar, publicOrigin } from "./env";
 import { HttpError, clientIp, readJson, siteOrigin, isPlainObject, type AppCtx, type AppEnv } from "./lib/http";
 import { enforceRateLimits } from "./lib/ratelimit";
 import { issueChallenge, verifyChallenge } from "./auth/challenge";
@@ -204,6 +204,15 @@ async function cachedJson(c: AppCtx, build: () => Promise<unknown | null>) {
   if (cache) c.executionCtx.waitUntil(cache.put(key, res.clone()));
   return res;
 }
+async function cachedText(c: AppCtx, type: string, maxAge: number, build: () => Promise<string>) {
+  const cache = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
+  const key = new Request(new URL(c.req.url).toString(), { method: "GET" });
+  const hit = await cache?.match(key);
+  if (hit) return hit;
+  const res = new Response(await build(), { headers: { "content-type": type, "cache-control": `public, max-age=${maxAge}` } });
+  if (cache) c.executionCtx.waitUntil(cache.put(key, res.clone()));
+  return res;
+}
 const netParam = (v: string | undefined) => (v === "testnet" || v === "devnet" ? v : undefined);
 
 app.get("/feeds/reviews.json", (c) =>
@@ -284,11 +293,50 @@ app.get("/miner/:id", async (c) => {
 });
 app.get("/favicon.ico", (c) => c.redirect("/favicon.svg", 301));
 app.get("/reviews", (c) => cachedPage(c, () => reviewsPage(c.env, new URL(c.req.url).searchParams)));
-app.get("/methodology", () => page(methodologyPage()));
+app.get("/methodology", (c) => page(methodologyPage(publicOrigin(c.env))));
 app.get("/connect", (c) => {
   c.header("cache-control", "no-store");
-  return new Response(connectPage(), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+  return new Response(connectPage(publicOrigin(c.env)), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 });
+// ---------- SEO: robots.txt and sitemap.xml ----------
+app.get("/robots.txt", (c) => {
+  const origin = publicOrigin(c.env) || new URL(c.req.url).origin;
+  const body = [
+    "User-agent: *",
+    "Allow: /",
+    "Disallow: /v1/",
+    "",
+    `Sitemap: ${origin}/sitemap.xml`,
+    "",
+  ].join("\n");
+  return new Response(body, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=3600" } });
+});
+
+app.get("/sitemap.xml", (c) =>
+  cachedText(c, "application/xml; charset=utf-8", 3600, async () => {
+    const origin = publicOrigin(c.env) || new URL(c.req.url).origin;
+    const xmlEsc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const { results } = await c.env.DB.prepare(
+      `SELECT miner, MAX(COALESCE(finished_at, started_at)) AS last FROM receipts
+        WHERE network = 'testnet' AND counted = 1 AND is_sample = 0 GROUP BY miner ORDER BY last DESC LIMIT 5000`,
+    ).all<{ miner: string; last: string }>();
+    const newest = results[0]?.last?.slice(0, 10);
+    const url = (loc: string, lastmod?: string, freq = "daily", prio = "0.6") =>
+      `  <url><loc>${xmlEsc(origin + loc)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ""}<changefreq>${freq}</changefreq><priority>${prio}</priority></url>`;
+    return [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+      url("/", newest, "hourly", "1.0"),
+      url("/reviews", newest, "hourly", "0.9"),
+      url("/methodology", undefined, "monthly", "0.5"),
+      url("/connect", undefined, "monthly", "0.3"),
+      ...results.map((r) => url(`/miner/${encodeURIComponent(r.miner)}`, r.last?.slice(0, 10))),
+      "</urlset>",
+      "",
+    ].join("\n");
+  }),
+);
+
 app.get("/healthz", (c) => c.json({ ok: true }));
 
 app.notFound((c) => (c.req.path.startsWith("/v1/") || c.req.path.startsWith("/feeds/") ? c.json({ error: "not_found" }, 404) : page(notFoundPage(), 404)));
