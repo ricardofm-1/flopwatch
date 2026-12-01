@@ -106,8 +106,8 @@ ${
   b
     ? html`<div class="banner ${b.live ? "live" : "sample"}" role="status"><div class="wrap banner-inner">
   <strong>${b.label}</strong>
-  <span>Network · ${b.network}</span>
-  <span>Aggregates built · ${b.statsBuiltAt ? raw(`<time datetime="${b.statsBuiltAt}">${b.statsBuiltAt.replace("T", " ").slice(0, 16)} UTC</time>`) : "never"}</span>
+  <span class="banner-meta">Network · ${b.network}</span>
+  <span class="banner-meta">Aggregates built · ${b.statsBuiltAt ? raw(`<time datetime="${b.statsBuiltAt}">${b.statsBuiltAt.replace("T", " ").slice(0, 16)} UTC</time>`) : "never"}</span>
 </div></div>`
     : ""
 }

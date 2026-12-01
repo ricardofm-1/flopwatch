@@ -63,6 +63,7 @@ code,.mono{font-family:var(--mono);font-size:.9em}
 .nav-panel a.nav-ext{color:var(--muted)}
 @media (max-width:760px){
  .top .nav-desktop{display:none}
+ .banner-meta{display:none}
  .top .nav-mobile{display:block}
  .top-inner{flex-wrap:nowrap}
 }

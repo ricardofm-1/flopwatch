@@ -87,3 +87,13 @@ describe("SEO", () => {
     expect(meta(r.text, "name", "robots")).toBe("noindex");
   });
 });
+
+describe("mobile banner", () => {
+  it("network and build time are marked so phones can hide them; the data label stays", async () => {
+    const r = await call("/?t=banner");
+    expect((r.text.match(/class="banner-meta"/g) ?? []).length).toBe(2);
+    const { STYLE_CSS } = await import("../src/pages/static");
+    const mobile = STYLE_CSS.slice(STYLE_CSS.indexOf("@media (max-width:760px){\n .top .nav-desktop"));
+    expect(mobile).toContain(".banner-meta{display:none}");
+  });
+});
