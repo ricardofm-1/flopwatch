@@ -4,7 +4,8 @@ import { median, WINDOWS, type StatsWindow } from "../stats/aggregate";
 
 /**
  * Buyer-rating aggregates. Every receipt carries a mandatory 1–5 rating (0.5 steps); a rating counts when its
- * receipt counts (verified on chain, not self-dealing) and the buyer is under the 7-day cap.
+ * receipt counts (verified on chain, not self-dealing). There is no per-buyer cap; shrinkage and the
+ * one-buyer concentration warning are the controls. `review_excluded` stays available for future exclusions.
  */
 export interface RatingRow {
   rating: number;
@@ -124,18 +125,4 @@ export async function recomputeAllReviews(env: Env, includeSamples: boolean, now
   await env.DB.prepare("DELETE FROM miner_review_stats").run();
   for (const g of results) await recomputeReviewGroup(env, g, includeSamples, now);
   return results.length;
-}
-
-/**
- * Per-buyer cap: in any 7 days only a buyer wallet's first REVIEW_MAX_PER_BUYER_7D counted ratings count.
- * Returns the exclusion reason for this receipt's rating, or null. The receipt itself still counts for reliability.
- */
-export async function ratingCapReason(env: Env, r: { id: string; network: string; buyer: string; submittedAt: string }): Promise<string | null> {
-  const cap = intVar(env.REVIEW_MAX_PER_BUYER_7D, 10);
-  const since = new Date(Date.parse(r.submittedAt) - 7 * 86_400_000).toISOString();
-  const c = await env.DB.prepare(
-    `SELECT COUNT(*) AS n FROM receipts
-      WHERE network = ? AND buyer = ? AND counted = 1 AND rating IS NOT NULL AND review_excluded IS NULL AND submitted_at >= ? AND id != ?`,
-  ).bind(r.network, r.buyer, since, r.id).first<{ n: number }>();
-  return (c?.n ?? 0) >= cap ? "buyer_review_cap" : null;
 }
