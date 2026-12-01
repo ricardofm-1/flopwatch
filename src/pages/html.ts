@@ -39,6 +39,15 @@ const LISBON = new Intl.DateTimeFormat("en-GB", {
 });
 
 /** Stored in UTC, shown in Europe/Lisbon with a zone label (SPEC §7). */
+const LISBON_DATE = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Lisbon", year: "numeric", month: "short", day: "numeric" });
+
+/** Date only, Europe/Lisbon: "29 Nov 2026". */
+export function lisbonDate(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "—" : LISBON_DATE.format(d);
+}
+
 export function lisbon(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
